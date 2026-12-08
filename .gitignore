@@ -1,0 +1,15 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+venv/
+backend/db.sqlite3
+backend/staticfiles/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Editor / OS
+.DS_Store
+*.swp
+.env

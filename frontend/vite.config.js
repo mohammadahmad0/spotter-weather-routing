@@ -1,0 +1,16 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+  // Django serves the built files under /static/ (WhiteNoise), so the
+  // production build must reference assets from there.
+  base: '/static/',
+  server: {
+    // Local dev: the Vite dev server proxies API calls to Django.
+    proxy: {
+      '/api': 'http://localhost:8000',
+    },
+  },
+})
