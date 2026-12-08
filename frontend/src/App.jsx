@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useRef, useState } from "react";
 import PlanForm, { defaultDeparture } from "./components/PlanForm.jsx";
 import RouteCards from "./components/RouteCards.jsx";
 import MapView from "./components/MapView.jsx";
@@ -12,6 +12,35 @@ const LOADING_STAGES = [
   "Sampling weather at each checkpoint…",
   "Classifying risk and ranking routes…",
 ];
+
+/**
+ * If the Leaflet map ever throws (bad tile layer, bad geometry, a
+ * plugin hiccup), show a message in the map's place instead of
+ * unmounting the whole page — the route cards and checkpoint table
+ * below stay usable. Keyed by plan so a fresh search resets it.
+ */
+class MapErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="error-banner" role="alert">
+          <strong>Map couldn’t load:</strong> the route list and checkpoint
+          table below are still correct — only the map view failed.
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [values, setValues] = useState({
@@ -145,7 +174,8 @@ export default function App() {
             }}
           />
 
-          <section className="panel map-panel">
+          <MapErrorBoundary key={plan.generated_at}>
+            <section className="panel map-panel">
             <div className="heatmap-controls">
               <label className="heat-toggle">
                 <input
@@ -180,7 +210,8 @@ export default function App() {
               showHeat={showHeat}
               onSelectCheckpoint={handleSelectCheckpoint}
             />
-          </section>
+            </section>
+          </MapErrorBoundary>
 
           {selectedCheckpoint && (
             <CheckpointDetail
