@@ -1,0 +1,27 @@
+# Hugging Face Spaces (Docker SDK) — Weather-Aware Truck Routing.
+# The Space repo holds only this file (plus README.md); the app code is
+# cloned from GitHub at build time. Free tier, no card. Listens on $PORT
+# (7860 on Spaces).
+FROM python:3.12-slim
+
+# Node 20 (Vite 8 requires Node 20.19+) + git
+RUN apt-get update && apt-get install -y --no-install-recommends curl git ca-certificates \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 https://github.com/mohammadahmad0/spotter-weather-routing.git /app
+WORKDIR /app
+
+RUN pip install --no-cache-dir -r requirements.txt
+RUN cd frontend && npm install && npm run build && cd ..
+
+WORKDIR /app/backend
+RUN python manage.py migrate --run-syncdb \
+    && python manage.py collectstatic --noinput \
+    && chmod -R a+rwX /app/backend
+
+ENV DJANGO_DEBUG=False
+ENV ALLOWED_HOSTS=.hf.space
+EXPOSE 7860
+CMD ["sh", "-c", "gunicorn truckroute.wsgi:application --bind 0.0.0.0:${PORT:-7860}"]
