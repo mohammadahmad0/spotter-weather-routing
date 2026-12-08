@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import "leaflet.heat";
+import { HeatLayer } from "leaflet.heat";
 import "leaflet/dist/leaflet.css";
 import { RISK_COLORS, classifyForecast, riskScore } from "../lib/weather.js";
 import { formatClock, formatEta } from "../lib/api.js";
@@ -138,7 +138,7 @@ export default function MapView({
     if (showHeat && selected) {
       const heatPoints = buildHeatPoints(selected, heatHour, plan.load_weight_lb);
       if (heatPoints.length) {
-        L.heatLayer(heatPoints, {
+        new HeatLayer(heatPoints, {
           radius: 28,
           blur: 20,
           maxZoom: 11,
