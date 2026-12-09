@@ -86,15 +86,18 @@ export default function MapView({
       zoomControl: true,
       scrollWheelZoom: true,
     }).setView([39.5, -98.35], 4);
-    // CARTO light tiles: OSM's own tile server (tile.openstreetmap.org) blocks
-    // requests from hosted apps (403, tile usage policy), so use CARTO's free
-    // basemap instead (same OSM data, no key needed).
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      maxZoom: 19,
-      subdomains: "abcd",
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    }).addTo(map);
+    // Esri World Street Map tiles: OSM's own tile server
+    // (tile.openstreetmap.org) blocks requests from hosted apps (403, tile
+    // usage policy), and CARTO's free basemaps now serve an "API KEY
+    // REQUIRED" watermark, so use Esri's free no-key street map instead.
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution:
+          "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+      },
+    ).addTo(map);
     mapRef.current = map;
     return () => {
       map.remove();
