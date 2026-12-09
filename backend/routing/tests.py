@@ -1,9 +1,10 @@
 """Unit tests for the risk rules — every threshold from the brief,
-including the boundary values and the load rules."""
+including the boundary values and the load rules — plus the
+geocoding-match and route-reachability guards."""
 
 from django.test import TestCase
 
-from . import risk
+from . import risk, services
 
 
 def cp(mile, level):
@@ -98,3 +99,52 @@ class RouteSummaryTests(TestCase):
             "severe_miles": 0, "high_miles": 5, "avg_risk": 0.1}}
         self.assertLess(risk.recommendation_key(low_high),
                         risk.recommendation_key(high_avg))
+
+
+class GeocodeMatchTests(TestCase):
+    def test_real_cities_match(self):
+        self.assertTrue(services._matches_query(
+            "Dallas, TX", "Dallas, Dallas County, Texas, United States"))
+        self.assertTrue(services._matches_query(
+            "New York, NY", "New York, United States"))
+        self.assertTrue(services._matches_query(
+            "St. Louis, MO", "Saint Louis, Missouri, United States"))
+        self.assertTrue(services._matches_query(
+            "Salt Lake City, UT",
+            "Salt Lake City, Salt Lake County, Utah, United States"))
+        self.assertTrue(services._matches_query(
+            "London", "London, Greater London, England, United Kingdom"))
+
+    def test_short_codes_rejected(self):
+        # 'HH' fuzzy-matches Hamburg; 'XX' a street in Finland.
+        self.assertFalse(services._matches_query("HH", "Hamburg, Deutschland"))
+        self.assertFalse(services._matches_query(
+            "XX", "Liisankallio, Tampere, Finland"))
+        self.assertFalse(services._matches_query(
+            "asdfgh", "Springfield, Illinois, United States"))
+        self.assertFalse(services._matches_query("NYC", "New York City"))
+
+
+class RouteReachabilityTests(TestCase):
+    def _route(self, start, end, miles):
+        return {"geometry": [start, end], "distance_miles": miles,
+                "duration_seconds": 3600}
+
+    def test_real_route_reaches(self):
+        dallas = {"lat": 32.78, "lon": -96.80}
+        houston = {"lat": 29.76, "lon": -95.37}
+        route = self._route([32.78, -96.80], [29.76, -95.37], 238.5)
+        self.assertTrue(services._reaches(route, dallas, houston))
+
+    def test_route_ending_elsewhere_rejected(self):
+        # Hamburg -> Houston "route" that ends in Portugal.
+        hamburg = {"lat": 53.55, "lon": 10.00}
+        houston = {"lat": 29.76, "lon": -95.37}
+        route = self._route([53.55, 10.00], [38.78, -9.50], 1664.7)
+        self.assertFalse(services._reaches(route, hamburg, houston))
+
+    def test_impossibly_short_route_rejected(self):
+        dallas = {"lat": 32.78, "lon": -96.80}
+        houston = {"lat": 29.76, "lon": -95.37}
+        route = self._route([32.78, -96.80], [29.76, -95.37], 100.0)
+        self.assertFalse(services._reaches(route, dallas, houston))
