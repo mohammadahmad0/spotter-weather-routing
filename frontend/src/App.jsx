@@ -42,6 +42,41 @@ class MapErrorBoundary extends Component {
   }
 }
 
+/**
+ * Page-level boundary: no render error anywhere in the results may ever
+ * blank the whole page again (a 0-lb load once did exactly that).
+ * Shows a message with a reload button instead.
+ */
+class PageErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="error-banner" role="alert">
+          <strong>Something went wrong showing these results.</strong> Your
+          search itself is fine — please reload the page and try again.{" "}
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={() => window.location.reload()}
+          >
+            Reload
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [values, setValues] = useState({
     origin: "Dallas, TX",
@@ -147,7 +182,7 @@ export default function App() {
       )}
 
       {plan && (
-        <>
+        <PageErrorBoundary key={plan.generated_at}>
           <section className="panel recommendation-panel">
             <h2>
               Recommended: {recommended?.label} —{" "}
@@ -236,7 +271,7 @@ export default function App() {
               order follow the assessment brief exactly — see README.md.
             </p>
           </footer>
-        </>
+        </PageErrorBoundary>
       )}
     </div>
   );
