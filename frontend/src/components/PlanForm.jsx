@@ -56,7 +56,6 @@ export default function PlanForm({ values, onChange, onSubmit, loading }) {
             type="number"
             min="1"
             max="100000"
-            step="500"
             value={values.loadWeight}
             onChange={set("loadWeight")}
             required
