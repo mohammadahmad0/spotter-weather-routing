@@ -52,6 +52,29 @@ def haversine_miles(lat1, lon1, lat2, lon2):
 _LATLON_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
 
 
+def _matches_query(place: str, display_name: str) -> bool:
+    """Does the Nominatim hit actually match what the user typed?
+
+    Nominatim fuzzy-matches short codes: 'HH' returns Hamburg (its
+    vehicle code) and 'XX' returns a street in Finland — and the app
+    would then happily show a forecast for a place the user never
+    meant. Only accept a hit whose display name contains the city
+    part of the query (before any ', ST'), or at least one long token
+    of it — so 'St. Louis' still matches a 'Saint Louis' hit.
+    """
+    def norm(s):
+        return re.sub(r"[^a-z0-9 ]+", " ", s.lower())
+
+    query = norm(place)
+    name = norm(display_name)
+    main = query.split(",")[0].strip()
+    if not main:
+        return False
+    if main in name:
+        return True
+    return any(len(tok) >= 3 and tok in name for tok in main.split())
+
+
 def geocode(place: str) -> dict:
     """Resolve a place name (or a 'lat,lon' pair) to coordinates."""
     match = _LATLON_RE.match(place or "")
@@ -65,7 +88,12 @@ def geocode(place: str) -> dict:
         raise UpstreamError(f"Could not find a place called '{place}'. "
                             "Try 'City, ST' (e.g. Dallas, TX).")
     hit = data[0]
-    return {"label": hit.get("display_name", place),
+    display = hit.get("display_name", place)
+    if not _matches_query(place, display):
+        raise UpstreamError(
+            f"Could not find a place called '{place}'. "
+            "Try 'City, ST' (e.g. Dallas, TX).")
+    return {"label": display,
             "lat": float(hit["lat"]), "lon": float(hit["lon"])}
 
 
@@ -119,7 +147,33 @@ def get_routes(origin: dict, destination: dict) -> list[dict]:
             if _is_duplicate(candidate, routes):
                 continue
             routes.append(candidate)
+    # OSRM sometimes returns code Ok with a route that stops at the edge
+    # of the reachable road network — Hamburg -> Houston "ends" in
+    # Portugal, 1,664 mi, although the straight-line distance is ~5,300
+    # mi. A real route must start at the origin, end at the destination,
+    # and never be shorter than the straight-line distance.
+    routes = [r for r in routes if _reaches(r, origin, destination)]
+    if not routes:
+        raise UpstreamError(
+            "No driving route found between these places. "
+            "Check the origin and destination are reachable by road.")
     return routes[:3]
+
+
+def _reaches(route: dict, origin: dict, destination: dict) -> bool:
+    """True if this route genuinely connects origin to destination."""
+    geom = route["geometry"]
+    if not geom:
+        return False
+    start_gap = haversine_miles(geom[0][0], geom[0][1],
+                                 origin["lat"], origin["lon"])
+    end_gap = haversine_miles(geom[-1][0], geom[-1][1],
+                               destination["lat"], destination["lon"])
+    if start_gap > 5 or end_gap > 5:
+        return False
+    straight = haversine_miles(origin["lat"], origin["lon"],
+                                destination["lat"], destination["lon"])
+    return route["distance_miles"] >= max(straight - 2.0, 0.5 * straight)
 
 
 def _route_dict(route: dict) -> dict:
