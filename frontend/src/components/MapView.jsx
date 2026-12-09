@@ -27,28 +27,25 @@ function haversineMiles(lat1, lon1, lat2, lon2) {
 /**
  * Densify a route polyline into heat points. Each point takes the risk of
  * the nearest checkpoint at the selected forecast hour.
+ *
+ * Points are sampled at EVEN 5-mile spacing along the corridor — never one
+ * per OSRM vertex. A vertex-per-point heatmap colours by vertex density
+ * (dense urban interchanges render dark red even when every checkpoint is
+ * Low), because the heat layer sums all points falling in each grid cell.
+ * Even spacing makes the colour reflect risk only.
  */
 function buildHeatPoints(route, heatHour, loadLb) {
   const checkpoints = route.checkpoints;
   if (!checkpoints.length) return [];
-  const points = [];
-  let cumulative = 0;
-  let cpIndex = 0;
   const geometry = route.geometry;
-  for (let i = 0; i < geometry.length; i++) {
-    const [lat, lon] = geometry[i];
-    if (i > 0) {
-      cumulative += haversineMiles(
-        geometry[i - 1][0],
-        geometry[i - 1][1],
-        lat,
-        lon,
-      );
-    }
+  const STEP_MILES = 5;
+  const points = [];
+  let cpIndex = 0;
+  const intensityAt = (mile) => {
     while (
       cpIndex < checkpoints.length - 1 &&
-      Math.abs(checkpoints[cpIndex + 1].mile - cumulative) <
-        Math.abs(checkpoints[cpIndex].mile - cumulative)
+      Math.abs(checkpoints[cpIndex + 1].mile - mile) <
+        Math.abs(checkpoints[cpIndex].mile - mile)
     ) {
       cpIndex += 1;
     }
@@ -62,9 +59,34 @@ function buildHeatPoints(route, heatHour, loadLb) {
       loadLb,
     );
     // Floor of 0.06 keeps low-risk corridor faintly visible.
-    const intensity = Math.max(0.06, riskScore(level) / 4);
-    points.push([lat, lon, intensity]);
+    return Math.max(0.06, riskScore(level) / 4);
+  };
+  let cumulative = 0;
+  let nextSample = 0;
+  for (let i = 0; i < geometry.length; i++) {
+    const [lat, lon] = geometry[i];
+    if (i === 0) {
+      points.push([lat, lon, intensityAt(0)]);
+      nextSample = STEP_MILES;
+      continue;
+    }
+    const [prevLat, prevLon] = geometry[i - 1];
+    const seg = haversineMiles(prevLat, prevLon, lat, lon);
+    if (seg <= 0) continue;
+    const segStart = cumulative;
+    cumulative += seg;
+    while (nextSample <= cumulative) {
+      const frac = (nextSample - segStart) / seg;
+      points.push([
+        prevLat + (lat - prevLat) * frac,
+        prevLon + (lon - prevLon) * frac,
+        intensityAt(nextSample),
+      ]);
+      nextSample += STEP_MILES;
+    }
   }
+  const last = geometry[geometry.length - 1];
+  points.push([last[0], last[1], intensityAt(route.distance_miles)]);
   return points;
 }
 
