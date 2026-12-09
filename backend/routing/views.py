@@ -51,9 +51,9 @@ def plan(request):
     except (TypeError, ValueError):
         return JsonResponse(
             {"error": "Load weight must be a number (lb)."}, status=400)
-    if load_weight_lb < 0 or load_weight_lb > 100_000:
+    if load_weight_lb <= 0 or load_weight_lb > 100_000:
         return JsonResponse(
-            {"error": "Load weight must be between 0 and 100,000 lb."},
+            {"error": "Load weight must be between 1 and 100,000 lb."},
             status=400)
     try:
         interval = int(body.get("sample_interval_miles") or 25)
