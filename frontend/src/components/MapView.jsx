@@ -78,6 +78,7 @@ export default function MapView({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layersRef = useRef(null);
+  const fittedPlanRef = useRef(null);
 
   // Create the map once.
   useEffect(() => {
@@ -145,10 +146,14 @@ export default function MapView({
     if (showHeat && selected) {
       const heatPoints = buildHeatPoints(selected, heatHour, plan.load_weight_lb);
       if (heatPoints.length) {
+        // max: 1 pins the gradient to absolute risk: Low points (0.06)
+        // stay green instead of normalising up to dark red when every
+        // checkpoint on the corridor is Low.
         new HeatLayer(heatPoints, {
           radius: 28,
           blur: 20,
           maxZoom: 11,
+          max: 1,
           gradient: HEAT_GRADIENT,
         }).addTo(group);
       }
@@ -189,9 +194,15 @@ export default function MapView({
     pin(plan.origin, "A", "#16a34a");
     pin(plan.destination, "B", "#dc2626");
 
-    // Fit the whole corridor.
-    const allPoints = plan.routes.flatMap((r) => r.geometry);
-    map.fitBounds(L.latLngBounds(allPoints), { padding: [30, 30] });
+    // Fit the whole corridor — only when a NEW plan arrives, so the map
+    // never fights the user's own zooming/panning on slider or selection
+    // changes.
+    if (plan.generated_at !== fittedPlanRef.current) {
+      fittedPlanRef.current = plan.generated_at;
+      const allPoints = plan.routes.flatMap((r) => r.geometry);
+      map.invalidateSize();
+      map.fitBounds(L.latLngBounds(allPoints), { padding: [30, 30] });
+    }
   }, [plan, selectedRouteId, heatHour, showHeat, onSelectCheckpoint]);
 
   return (
