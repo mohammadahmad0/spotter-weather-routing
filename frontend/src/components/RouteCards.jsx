@@ -4,7 +4,21 @@ function RiskBadge({ level }) {
   return <span className={`risk-badge risk-${level.replace(" ", "-")}`}>{level}</span>;
 }
 
+/** Honest ranking reason: name the actual tie-break that lost the route. */
+function rankReason(route, recommendedRoute) {
+  const s = route.summary;
+  const rs = recommendedRoute.summary;
+  if (s.severe_miles > rs.severe_miles)
+    return `Ranked #${route.rank} — ${s.severe_miles} Severe miles vs ${rs.severe_miles} on the recommended route.`;
+  if (s.high_miles > rs.high_miles)
+    return `Ranked #${route.rank} — ${s.high_miles} High miles vs ${rs.high_miles} on the recommended route.`;
+  if (s.avg_risk > rs.avg_risk)
+    return `Ranked #${route.rank} — higher average risk (${s.avg_risk}) than the recommended route (${rs.avg_risk}).`;
+  return `Ranked #${route.rank} — same risk as the recommended route, but a longer drive (${formatDuration(route.duration_seconds)} vs ${formatDuration(recommendedRoute.duration_seconds)}).`;
+}
+
 export default function RouteCards({ routes, selectedId, onSelect }) {
+  const recommendedRoute = routes.find((r) => r.recommended) || routes[0];
   return (
     <div className="route-cards">
       {routes.map((route) => {
@@ -67,7 +81,7 @@ export default function RouteCards({ routes, selectedId, onSelect }) {
             <p className="route-why">
               {route.recommended
                 ? `Best balance: fewest Severe miles (${s.severe_miles}), then High miles (${s.high_miles}), then lowest average risk.`
-                : `Ranked #${route.rank} — more Severe/High miles or a higher average risk than the recommended route.`}
+                : rankReason(route, recommendedRoute)}
             </p>
           </article>
         );
