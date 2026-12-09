@@ -27,7 +27,7 @@ export default function PlanForm({ values, onChange, onSubmit, loading }) {
             type="text"
             value={values.origin}
             onChange={set("origin")}
-            placeholder="Dallas, TX"
+            placeholder="City, ST — e.g. Dallas, TX"
             required
           />
         </label>
@@ -37,7 +37,7 @@ export default function PlanForm({ values, onChange, onSubmit, loading }) {
             type="text"
             value={values.destination}
             onChange={set("destination")}
-            placeholder="Houston, TX"
+            placeholder="City, ST — e.g. Houston, TX"
             required
           />
         </label>
@@ -54,7 +54,7 @@ export default function PlanForm({ values, onChange, onSubmit, loading }) {
           Load weight (lb)
           <input
             type="number"
-            min="0"
+            min="1"
             max="100000"
             step="500"
             value={values.loadWeight}
