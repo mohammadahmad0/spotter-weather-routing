@@ -86,10 +86,14 @@ export default function MapView({
       zoomControl: true,
       scrollWheelZoom: true,
     }).setView([39.5, -98.35], 4);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    // CARTO light tiles: OSM's own tile server (tile.openstreetmap.org) blocks
+    // requests from hosted apps (403, tile usage policy), so use CARTO's free
+    // basemap instead (same OSM data, no key needed).
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
       maxZoom: 19,
+      subdomains: "abcd",
       attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     }).addTo(map);
     mapRef.current = map;
     return () => {
